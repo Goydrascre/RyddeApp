@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chatte-app!</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+    <h1 class="main-title">Neatly</h1>
+</header>
+
+<main class="grid-container">
+
+    <section class="box" id="userBox">
+        <h2>Users</h2>
+        <select id="userSelect"></select>
+            <table id="pointsTable" border="1" cellpadding="8">
+        <thead>
+            <tr>
+                <th>User</th>
+                <th>Total Points</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+    </section>
+
+    <section class="box" id="createTaskBox">
+        <h2>Create Task</h2>
+        <div id="createTaskArea">
+            <input id="taskTitle" type="text" placeholder="Task name">
+            <input id="taskPoints" type="number" placeholder="Points">
+
+            <button id="createTaskBtn">Create Task</button>
+
+            <div id="createTaskMessage"></div>
+        </div>
+    </section>
+
+    <section class="box" id="taskBox">
+        <h2>Tasks</h2>
+        <div id="taskCatalogue"></div>
+        <div id="taskActionButtons"></div>
+    </section>
+
+    <section class="box" id="progressBox">
+        <h2>Progress</h2>
+        <div id="progressCatalogue"></div>
+        <div id="progressActionButtons"></div>
+    </section>
+
+</main>
+
+<script src="script.js"></script>
+</body>
+</html>
