@@ -1,6 +1,9 @@
 // Server-bit, setter opp en Express-app
 const express = require('express');
+const session = require("express-session")
 const app = express();
+const path = require("path")
+const bcrypt = require("bcrypt")
 
 // Databasen
 const Database = require('better-sqlite3');
@@ -9,12 +12,42 @@ const db = new Database('Rydde.db');
 // Serve statiske filer fra public-mappen
 app.use(express.static('public'));
 
+
+function logger(req, res, next) {
+    console.log(req.method + " " + req.url);
+    next();
+}
+app.use(logger);
+
+function requireAuth(req, res, next) {
+    const isLoggedIn = Boolean(req.session?.user); 
+
+    if (!isLoggedIn) {
+        return res.sendFile(path.join(__dirname, "public", "login.html"))
+    }
+
+    next()
+}
+
 // Legg til body-parsing for skjema/JSON
 app.use(express.urlencoded({ extended: false }));
 app.use(express.json());
 
+app.use(function (req, res, next){
+    const publicPaths = ["/login.html", "/login", "/api/me"]
+    const isPublic = publicPaths.includes(req.path)
+
+    if (isPublic) return next()
+    return requireAuth(req, res, next)
+})
+
+app.use(express.static(path.join(__dirname, "public"), { index: false}))
+
 // Standard rute for å hente index.html AKA startsiden
-app.get('/', (req, res) => {
+app.get('/', requireAuth, (req, res) => {
+    res.sendFile(__dirname + '/public/index.html');
+});
+app.get('/index.html', requireAuth, (req, res) => {
     res.sendFile(__dirname + '/public/index.html');
 });
 
@@ -39,8 +72,8 @@ app.get("/api/points", (req, res) => {
             users.name AS user_name,
             SUM(tasks.point_value) AS total_points
         FROM task_progress
-        JOIN users ON task_progress.user_id = users.id
-        JOIN tasks ON task_progress.task_id = tasks.id
+        INNER JOIN users ON task_progress.user_id = users.id
+        INNER JOIN tasks ON task_progress.task_id = tasks.id
         WHERE task_progress.aproval_state = 2
         GROUP BY users.id, users.name
         ORDER BY total_points DESC;
@@ -50,8 +83,35 @@ app.get("/api/points", (req, res) => {
     res.json(data);
 });
 
+function getUser(username) {
+    const sql = db.prepare('SELECT id, name, role, password FROM users WHERE name = ?')
+        let user = sql.get(username);
+        console.log(user)
+        return user 
+}
+app.post("/login", (req, res) => {
+    let username = req.body.username;
+    let password = req.body.password;
+console.log("fått username og passord", username, password)
+const user = getUser(username)
+if (!user){
+    res.sendFile("/login.html error=invalid")
+}
+
+    var ok = bcrypt.compareSync(password, user.password)
+    if (!ok) {
+        res.sendFile(path.join(__dirname, "public", "login.html"))
+    }
+    res.sendFile(path.join(__dirname, "public", "index.html"))
+})
+
+app.get("/", requireAuth, (req, res) =>{
+    res.sendFile(path.join(join(__dirname, "public", "index.html")))
+})
+
+
 // Rute som legger til en melding (klienten sender tid i format YYYY-MM-DD HH:MM:SS)
-app.post('/postTasks', (req, res) => {    
+app.post('/postTasks', requireAuth, (req, res) => {    
     try {
         let { title, point_value } = req.body;
         title = title.toString().trim();
@@ -92,7 +152,7 @@ app.post('/postUsers', (req, res) => {
     }
 });
 
-app.post('/postProgress', (req, res) => {    
+app.post('/postProgress', requireAuth, (req, res) => {    
     try {
         let {task_id, aproval_state} = req.body;
         task_id = task_id.toString().trim();
@@ -109,7 +169,7 @@ app.post('/postProgress', (req, res) => {
         return res.status(500).json({ error: 'Kunne ikke lagre melding' });
     }
 });
-app.post('/addTaskProgress', (req, res) => {
+app.post('/addTaskProgress', requireAuth, (req, res) => {
     let { task_id, user_id, aproval_state } = req.body;
     try {
         task_id = task_id?.toString().trim();
@@ -131,7 +191,7 @@ app.post('/addTaskProgress', (req, res) => {
     }
 });
 
-app.post('/createTask', (req, res) => {
+app.post('/createTask', requireAuth, (req, res) => {
     const { title, point_value } = req.body;
 
     try {
@@ -149,7 +209,7 @@ app.post('/createTask', (req, res) => {
         res.status(500).send("Database error");
     }
 });
-app.delete('/deleteTask/:id', (req, res) => {
+app.delete('/deleteTask/:id', requireAuth, (req, res) => {
     const id = parseInt(req.params.id);
 
     try {
@@ -166,7 +226,7 @@ app.delete('/deleteTask/:id', (req, res) => {
         res.status(500).send("DB error");
     }
 });
-app.delete('/deleteProgress/:id', (req, res) => {
+app.delete('/deleteProgress/:id', requireAuth, (req, res) => {
     const id = parseInt(req.params.id);
 
     try {
@@ -183,7 +243,7 @@ app.delete('/deleteProgress/:id', (req, res) => {
         res.status(500).send("DB error");
     }
 });
-app.put('/reqFinish/:id', (req, res) => {
+app.put('/reqFinish/:id', requireAuth, (req, res) => {
     const id = parseInt(req.params.id);
     const { user_id } = req.body;
 
